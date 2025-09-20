@@ -149,9 +149,7 @@ class CausalWanSelfAttention(nn.Module):
             )[:, :, :-padded_length].transpose(2, 1)
         else:
             assert grid_sizes.ndim == 1
-            # Avoid GPU scalar sync: move to CPU ints
-            gs_list = grid_sizes.tolist() if isinstance(grid_sizes, torch.Tensor) else list(grid_sizes)
-            frame_seqlen = int(gs_list[1]) * int(gs_list[2])
+            frame_seqlen = math.prod(grid_sizes[1:]).item()
             current_start_frame = current_start // frame_seqlen
             roped_query = causal_rope_apply(
                 q, grid_sizes, freqs, start_frame=current_start_frame).type_as(v)
@@ -305,10 +303,7 @@ class CausalWanAttentionBlock(nn.Module):
                      frame_seqlen)) * e[5]).flatten(1, 2)
             return x
         assert grid_sizes.ndim == 1
-        # Avoid GPU scalar sync for frame index computation
-        gs_list = grid_sizes.tolist() if isinstance(grid_sizes, torch.Tensor) else list(grid_sizes)
-        frame_seqlen = int(gs_list[1]) * int(gs_list[2])
-        x = cross_attn_ffn(x, context, e, mouse_cond, keyboard_cond, block_mask_mouse, block_mask_keyboard, kv_cache_mouse, kv_cache_keyboard, crossattn_cache, start_frame=current_start // frame_seqlen, use_rope_keyboard=use_rope_keyboard, num_frame_per_block=num_frame_per_block)
+        x = cross_attn_ffn(x, context, e, mouse_cond, keyboard_cond, block_mask_mouse, block_mask_keyboard, kv_cache_mouse, kv_cache_keyboard, crossattn_cache, start_frame=current_start // math.prod(grid_sizes[1:]).item(), use_rope_keyboard=use_rope_keyboard, num_frame_per_block=num_frame_per_block)
         return x
 
 

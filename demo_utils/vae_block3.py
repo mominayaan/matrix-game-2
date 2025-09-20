@@ -152,9 +152,6 @@ class VAEDecoderWrapper(nn.Module):
         # from [batch_size, num_frames, num_channels, height, width]
         # to [batch_size, num_channels, num_frames, height, width]
         z = z.permute(0, 2, 1, 3, 4)
-        use_cl3d = getattr(self, "use_channels_last_3d", False)
-        if use_cl3d:
-            z = z.contiguous(memory_format=torch.channels_last_3d)
         feat_cache = list(feat_cache)
         # print("Length of feat_cache: ", len(feat_cache))
 
@@ -168,23 +165,15 @@ class VAEDecoderWrapper(nn.Module):
         else:
             z = z / scale[1] + scale[0]
         iter_ = z.shape[2]
-        if use_cl3d:
-            z = z.contiguous(memory_format=torch.channels_last_3d)
         x = self.conv2(z)
         for i in range(iter_):
             if i == 0:
-                chunk = x[:, :, i:i + 1, :, :]
-                if use_cl3d:
-                    chunk = chunk.contiguous(memory_format=torch.channels_last_3d)
                 out, feat_cache = self.decoder(
-                    chunk,
+                    x[:, :, i:i + 1, :, :],
                     feat_cache=feat_cache)
             else:
-                chunk = x[:, :, i:i + 1, :, :]
-                if use_cl3d:
-                    chunk = chunk.contiguous(memory_format=torch.channels_last_3d)
                 out_, feat_cache = self.decoder(
-                    chunk,
+                    x[:, :, i:i + 1, :, :],
                     feat_cache=feat_cache)
                 out = torch.cat([out, out_], 2)
 
@@ -256,8 +245,6 @@ class VAEDecoder3d(nn.Module):
             feat_cache: List[torch.Tensor]
     ):
         feat_idx = [0]
-        if getattr(self, "use_channels_last_3d", False):
-            x = x.contiguous(memory_format=torch.channels_last_3d)
 
         # conv1
         idx = feat_idx[0]
